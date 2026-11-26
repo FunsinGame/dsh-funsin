@@ -253,7 +253,7 @@ describe('submit transaction hardening', () => {
     expect(shell.notices.getSnapshot()).toBeNull()
   })
 
-  it('aborts an unsettled image-only send and returns its image id at disposal', () => {
+  it('aborts an unsettled image-only send and keeps its image on the draft', () => {
     let signal: AbortSignal | undefined
     const imageId = 'img-flight' as DraftAttachmentId
     const shell = new SessionInputShell({
@@ -267,8 +267,10 @@ describe('submit transaction hardening', () => {
     shell.addAttachments([imageId])
     shell.submit()
     expect(signal?.aborted).toBe(false)
-    expect(shell.dispose()).toEqual([imageId])
+    shell.dispose()
     expect(signal?.aborted).toBe(true)
+    // The conversation registry still owns the attachment, so the next composer restores it.
+    expect(shell.snapshot.attachmentIds).toEqual([imageId])
   })
 
   it('re-tracks at the caret when an insert-text splice lands (directory descent reopens the menu)', () => {

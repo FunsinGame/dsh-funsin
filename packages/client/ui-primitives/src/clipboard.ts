@@ -18,6 +18,60 @@ async function writeWithClipboardApi(text: string): Promise<boolean> {
 }
 
 /**
+ * Encode one image as PNG bytes. The clipboard accepts `image/png` most
+ * reliably, so other browser-decodable formats are redrawn into a canvas.
+ * @param image - source image bytes.
+ * @returns the source for a PNG, otherwise the re-encoded PNG.
+ */
+async function pngOf(image: Blob): Promise<Blob> {
+  if (image.type === 'image/png') return image
+  const objectUrl = URL.createObjectURL(image)
+  const decoded = new Image()
+  decoded.src = objectUrl
+  try {
+    await decoded.decode()
+  } catch (error) {
+    URL.revokeObjectURL(objectUrl)
+    throw error
+  }
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = decoded.naturalWidth
+    canvas.height = decoded.naturalHeight
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error('Image conversion unavailable')
+    context.drawImage(decoded, 0, 0)
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((value) => {
+        if (value === null) reject(new Error('Image conversion failed'))
+        else resolve(value)
+      }, 'image/png')
+    })
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+/**
+ * Write one image to the host clipboard as a pasteable PNG. The encode promise
+ * enters `ClipboardItem` before this function awaits it, so the clipboard write
+ * begins inside the triggering user gesture.
+ * @param image - source image bytes, or a promise of them from an authorized read.
+ * @returns after the host accepted the write.
+ * @throws when the Clipboard API is unavailable, the image cannot be decoded or
+ * converted, or the browser refuses the write.
+ */
+export async function writeImageClipboard(image: Blob | Promise<Blob>): Promise<void> {
+  // As with writeText, insecure contexts and non-browser runtimes omit the API.
+  /* oxlint-disable-next-line typescript/no-unnecessary-condition */
+  if (typeof navigator.clipboard?.write !== 'function' || typeof ClipboardItem !== 'function') {
+    throw new Error('Image clipboard is unavailable')
+  }
+  const png = Promise.resolve(image).then(pngOf)
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+}
+
+/**
  * Write text to the host clipboard, preferring the async Clipboard API and
  * falling back to `execCommand('copy')` when that API is missing (jsdom,
  * insecure contexts) or refuses the write (for example, a denied clipboard

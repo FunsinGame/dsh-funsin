@@ -34,6 +34,9 @@ const t = ((key: string, params?: Readonly<Record<string, unknown>>): string => 
     'image.preview': '原图预览',
     'image.closePreview': '关闭原图预览',
     'image.openOriginal': '查看原图',
+    'image.copy': '复制图片',
+    'image.copied': '已复制',
+    'image.copyFailed': '复制失败，请重试',
     'attachment.dropBlocked': '当前无法添加文件或图片',
     'attachment.dropTitle': '文件或图片拖动到此处即可添加',
   }
@@ -403,4 +406,106 @@ it('accepts internal file tokens only inside the composer without the full-page 
   data.set('application/x-dsh-file', 'foreign')
   fireEvent.drop(target, { dataTransfer: transfer })
   expect(onAddFiles).toHaveBeenCalledOnce()
+})
+
+describe('ComposerAttachments draft image copy', () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  const write = vi.fn<(items: { content: Record<string, Promise<Blob>> }[]) => Promise<void>>()
+  let payload: Record<string, Promise<Blob>> | undefined
+
+  beforeEach(() => {
+    payload = undefined
+    write.mockReset().mockImplementation(async (items) => { await items[0]?.content['image/png'] })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write } })
+    vi.stubGlobal('ClipboardItem', class {
+      constructor(readonly content: Record<string, Promise<Blob>>) { payload = content }
+    })
+  })
+
+  afterEach(() => {
+    if (originalClipboard === undefined) Reflect.deleteProperty(navigator, 'clipboard')
+    else Object.defineProperty(navigator, 'clipboard', originalClipboard)
+  })
+
+  /** Let the write promise chain and its React update settle. */
+  async function settle(): Promise<void> {
+    await act(async () => {
+      for (let tick = 0; tick < 8; tick += 1) await Promise.resolve()
+    })
+  }
+
+  it('copies the tile image to the clipboard and confirms on that tile only', async () => {
+    vi.useFakeTimers()
+    try {
+      const view = render(<ComposerAttachments {...props({ attachments: [attachment('first'), attachment('second')] })} />)
+      const [first, second] = view.getAllByRole('button', { name: '复制图片' })
+      fireEvent.click(first!)
+      await settle()
+      expect(write).toHaveBeenCalledOnce()
+      expect((await payload?.['image/png'])?.type).toBe('image/png')
+      expect(view.getByRole('button', { name: '已复制' })).toBe(first)
+      expect(second!.getAttribute('aria-label')).toBe('复制图片')
+
+      act(() => { vi.advanceTimersByTime(1200) })
+      expect(view.getAllByRole('button', { name: '复制图片' })).toEqual([first, second])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a refused write on the tile until the feedback window ends', async () => {
+    vi.useFakeTimers()
+    try {
+      write.mockRejectedValueOnce(new Error('denied'))
+      const view = render(<ComposerAttachments {...props({ attachments: [attachment('refused-copy')] })} />)
+      fireEvent.click(view.getByRole('button', { name: '复制图片' }))
+      await settle()
+      expect(view.getByRole('button', { name: '复制失败，请重试' })).toBeTruthy()
+
+      act(() => { vi.advanceTimersByTime(1200) })
+      expect(view.getByRole('button', { name: '复制图片' })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers copy beside a retry tile and withdraws it while the tile uploads', () => {
+    const retry = render(<ComposerAttachments {...props({
+      attachments: [attachment('failed')],
+      uploads: { failed: { status: 'error', message: 'boom' } },
+    })} />)
+    expect(retry.getByRole('button', { name: '复制图片' })).toBeTruthy()
+    retry.unmount()
+
+    const uploading = render(<ComposerAttachments {...props({
+      attachments: [attachment('uploading')],
+      uploads: { uploading: { status: 'uploading', loaded: 1, total: 4 } },
+    })} />)
+    expect(uploading.queryByRole('button', { name: '复制图片' })).toBeNull()
+    uploading.unmount()
+  })
+
+  it('clears feedback with its attachment and ignores a write that settles after unmount', async () => {
+    vi.useFakeTimers()
+    try {
+      const view = render(<ComposerAttachments {...props({ attachments: [attachment('gone')] })} />)
+      fireEvent.click(view.getByRole('button', { name: '复制图片' }))
+      await settle()
+      expect(view.getByRole('button', { name: '已复制' })).toBeTruthy()
+
+      view.rerender(<ComposerAttachments {...props({ attachments: [] })} />)
+      expect(view.queryByRole('button', { name: '已复制' })).toBeNull()
+
+      const late = Promise.withResolvers<undefined>()
+      write.mockImplementationOnce(() => late.promise)
+      view.rerender(<ComposerAttachments {...props({ attachments: [attachment('late')] })} />)
+      fireEvent.click(view.getByRole('button', { name: '复制图片' }))
+      view.unmount()
+      late.resolve(undefined)
+      await settle()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

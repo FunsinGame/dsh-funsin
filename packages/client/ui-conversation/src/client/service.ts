@@ -158,6 +158,12 @@ export class ConversationController extends Service implements IConversation {
   /** Live upload state per draft that uploads when added: every file draft and every uploaded image draft. */
   readonly fileUploads: SnapshotStore<Record<string, DraftFileUpload>> = createSnapshotStore<Record<string, DraftFileUpload>>({})
   private readonly draftAttachments = new Map<DraftAttachmentId, ComposerAttachment>()
+  /**
+   * Session each live draft attachment belongs to, in draft order. The draft
+   * outlives its Session's client scope, so this map also answers which
+   * attachments a returning composer restores.
+   */
+  private readonly draftOwners = new Map<DraftAttachmentId, SessionId>()
   private readonly fileUploadOperations = new Map<DraftAttachmentId, {
     readonly controller: AbortController
     readonly done: Promise<void>
@@ -196,6 +202,7 @@ export class ConversationController extends Service implements IConversation {
         if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
       }
       this.draftAttachments.clear()
+      this.draftOwners.clear()
       this.fileUploads.set({})
     }, 'conversation draft attachments')
   }
@@ -320,8 +327,10 @@ export class ConversationController extends Service implements IConversation {
    * other file becomes a file draft. A file draft's background upload starts
    * immediately, and so does an image draft's when `uploadImages` is set; the
    * upload remains owned by this service across Session navigation until
-   * completion or explicit removal. An image draft without an upload sends its
-   * bytes with the prompt.
+   * completion or explicit removal. The registry keeps each attachment until
+   * the prompt accepts it, the user removes it, or the client unloads, so the
+   * composer that reopens the Session restores the draft in order. An image
+   * draft without an upload sends its bytes with the prompt.
    * @param sessionId - target Agent-scope identity.
    * @param files - browser files to register.
    * @param uploadImages - whether the Session accepts image uploads; a subagent continuation does not.
@@ -332,6 +341,7 @@ export class ConversationController extends Service implements IConversation {
       if (isImageMediaType(file.type)) {
         const attachment = browserDraftAttachment(file)
         this.draftAttachments.set(attachment.id, attachment)
+        this.draftOwners.set(attachment.id, sessionId)
         probeDimensions(attachment)
         if (uploadImages) this.beginFileUpload(sessionId, attachment)
         return attachment
@@ -342,6 +352,7 @@ export class ConversationController extends Service implements IConversation {
         file,
       }
       this.draftAttachments.set(attachment.id, attachment)
+      this.draftOwners.set(attachment.id, sessionId)
       this.beginFileUpload(sessionId, attachment)
       return attachment
     })
@@ -369,9 +380,26 @@ export class ConversationController extends Service implements IConversation {
     for (const id of ids) {
       const attachment = this.draftAttachments.get(id)
       if (attachment === undefined) continue
+      // Re-insert so the registry's per-Session order matches the target draft.
+      this.draftOwners.delete(id)
+      this.draftOwners.set(id, sessionId)
       if (attachment.kind === 'image' && !uploadImages) this.dropUpload(id)
       else this.beginFileUpload(sessionId, attachment)
     }
+  }
+
+  /**
+   * Ordered ids of the draft attachments a Session's composer still holds. A
+   * draft outlives the client scope that built it, so the composer that reopens
+   * the Session restores these ids; each leaves on send, explicit removal, or
+   * client disposal.
+   * @param sessionId - Session identity.
+   * @returns live draft attachment ids in draft order.
+   */
+  draftAttachmentIds(sessionId: SessionId): readonly DraftAttachmentId[] {
+    const ids: DraftAttachmentId[] = []
+    for (const [id, owner] of this.draftOwners) if (owner === sessionId) ids.push(id)
+    return ids
   }
 
   private beginFileUpload(sessionId: SessionId, attachment: ComposerAttachment): void {
@@ -503,10 +531,16 @@ export class ConversationController extends Service implements IConversation {
   releaseDraftAttachment(id: DraftAttachmentId): void {
     const attachment = this.draftAttachments.get(id)
     if (attachment === undefined) return
-    this.draftAttachments.delete(id)
+    this.forgetDraftAttachment(id)
     if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
     // The stored Host object stays durable; only the draft's upload state ends.
     this.dropUpload(id)
+  }
+
+  /** Drop one draft attachment from the Session's draft and the registry. */
+  private forgetDraftAttachment(id: DraftAttachmentId): void {
+    this.draftAttachments.delete(id)
+    this.draftOwners.delete(id)
   }
 
   /** Abort one draft's active upload and drop its upload state. */
@@ -604,7 +638,7 @@ export class ConversationController extends Service implements IConversation {
         this.releaseDraftAttachment(attachment.id)
         continue
       }
-      this.draftAttachments.delete(attachment.id)
+      this.forgetDraftAttachment(attachment.id)
       this.forgetUpload(attachment.id)
       if (ref !== undefined && 'mediaType' in ref
         && uiConversation?.seedImageUrl(sessionId, ref, attachment.previewUrl) === true) continue

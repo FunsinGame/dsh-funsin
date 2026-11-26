@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-11-23-draft-attachments-outlive-session-scope.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-11-23-draft-attachments-outlive-session-scope.md
+/agent-note-draft-attachments-outlive-the-session-scope:
+  en: 03fd1cfbdb99bfd9
+  zh: eba0568203071b11
+/agent-note-draft-attachments-outlive-the-session-scope/problem:
+  en: 1ce18bb8a9599ec0
+  zh: ca5a11e55b0c5a19
+/agent-note-draft-attachments-outlive-the-session-scope/decision:
+  en: 98b9e7fa29b7a38e
+  zh: a7b1c295139d14cf
+/agent-note-draft-attachments-outlive-the-session-scope/alternatives-considered:
+  en: c7cda0b188758686
+  zh: e2bfa4ad3e8c05c4
+/agent-note-draft-attachments-outlive-the-session-scope/consequences:
+  en: f13daad0a681fe89
+  zh: 25b44b062178f5ca

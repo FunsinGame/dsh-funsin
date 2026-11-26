@@ -621,20 +621,17 @@ export class SessionInputShell implements SessionInput {
   // ---- wiring-layer extras (not on the frozen SessionInput face) ----
 
   /**
-   * Teardown the shell, abort the in-flight attempt, and return every
-   * browser-owned attachment the draft still holds, including those of a
-   * message the Host has not accepted yet.
-   * @returns attachment ids the scope disposer must release.
+   * Teardown the shell and abort the in-flight attempt. The draft's browser
+   * attachments stay in the conversation registry so the Session's next
+   * composer restores them.
    */
-  dispose(): readonly DraftAttachmentId[] {
-    if (this.disposed) return []
-    const retained = [...this.attachmentIds]
+  dispose(): void {
+    if (this.disposed) return
     this.disposed = true
     this.cancelCommandRestore()
     this.dispatchRun(({ type: 'release' }))
     this.unsubscribeInbox?.()
     this.unregister()
-    return retained
   }
 
   /** Read the live input state (guard derivation reads here). */

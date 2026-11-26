@@ -1,5 +1,6 @@
 /** Original-byte transfer, platform save selection, and pasteable image encoding. */
 import { resolveDragFileName } from '@deepseek-ai/dsh-util-file-drag'
+import { writeImageClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DesktopFileActions, FileActions, FileActionSource, FileSaveResult } from '../types.ts'
 
 /**
@@ -64,28 +65,9 @@ export class BrowserFileActions implements FileActions {
   }
   async copyImage(source: FileActionSource): Promise<void> {
     this.lifetime.signal.throwIfAborted()
-    const png = this.read(source).then(async (blob) => {
-      this.lifetime.signal.throwIfAborted()
-      if (blob.type === 'image/png') return blob
-      const objectUrl = URL.createObjectURL(blob)
-      const image = new Image()
-      image.src = objectUrl
-      await image.decode().catch((error: unknown) => { URL.revokeObjectURL(objectUrl); throw error })
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = image.naturalWidth; canvas.height = image.naturalHeight
-        const context = canvas.getContext('2d')
-        if (context === null) throw new Error('Image conversion unavailable')
-        context.drawImage(image, 0, 0)
-        return await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((value) => {
-            if (value === null) reject(new Error('Image conversion failed'))
-            else resolve(value)
-          }, 'image/png')
-        })
-      } finally { URL.revokeObjectURL(objectUrl) }
-    })
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+    // The read promise reaches ClipboardItem unwrapped so the write starts
+    // inside the gesture that asked for the copy.
+    await writeImageClipboard(this.read(source))
   }
   /** Cancel reads and release browser download URLs when the plugin unloads. */
   dispose(): void {

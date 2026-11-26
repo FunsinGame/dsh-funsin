@@ -2,7 +2,10 @@
  * Session-bound input registry and default-send routing for Conversation.
  * Each retained Session binding owns one shell, its input listeners, and its
  * catalog subscription. Saved drafts enter the model before the first lookup
- * returns; Session-scope disposal releases the shell and its resources.
+ * returns, and a draft's attachments return with them from the conversation
+ * registry after its Session scope was released. Session-scope disposal
+ * releases the shell and its listeners; the draft's attachments stay with the
+ * Session until it is sent, removed, or the client unloads.
  */
 import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import type { PlanProjection } from '@deepseek-ai/dsh-plan-mode/types'
@@ -52,6 +55,8 @@ interface ConversationAttachmentFace {
   ): Promise<SubmitOutcome>
   serializeDraftAttachments(attachmentIds: readonly DraftAttachmentId[]): Promise<DraftAttachmentSerializationResult>
   releaseDraftAttachment(id: DraftAttachmentId): void
+  /** Ordered draft attachment ids a released composer left on this Session's draft. */
+  draftAttachmentIds(sessionId: SessionId): readonly DraftAttachmentId[]
 }
 
 /** Session-addressed input facade registry (SessionInputResolver face + composer-layer extras). */
@@ -168,10 +173,10 @@ export class InputHub implements SessionInputResolver {
       ]
       return () => {
         for (const off of offs) off()
-        const drafts = shell.dispose()
+        // Draft attachments stay in the conversation registry: this Session's
+        // next composer restores them in order.
+        shell.dispose()
         this.shells.delete(binding)
-        const conversation = this.rootCtx.get('conversation') as ConversationAttachmentFace | undefined
-        for (const attachmentId of drafts) conversation?.releaseDraftAttachment(attachmentId)
       }
     }, 'conversation.input: session shell')
     actx.inject(['inputTriggers'], (scope) => {
@@ -181,7 +186,20 @@ export class InputHub implements SessionInputResolver {
       }, 'conversation.input: reference catalogs')
     })
     shell.setDraft(readConversationDraft(binding.sessionId))
+    this.restoreDraftAttachments(shell, binding.sessionId)
     return shell
+  }
+
+  /**
+   * Restore the attachment ids a released composer left on this Session's draft.
+   * @param shell - the Session's new input shell.
+   * @param sessionId - Session identity.
+   */
+  private restoreDraftAttachments(shell: SessionInputShell, sessionId: SessionId): void {
+    const conversation = this.rootCtx.get('conversation') as ConversationAttachmentFace | undefined
+    const retained = conversation?.draftAttachmentIds(sessionId) ?? []
+    if (retained.length === 0) return
+    shell.addAttachments(retained)
   }
 
   /**

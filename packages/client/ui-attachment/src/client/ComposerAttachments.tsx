@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  ComposerAttachment, ComposerAttachmentsProps, ComposerImageAttachment,
+  ComposerAttachment, ComposerAttachmentsProps, ComposerImageAttachment, DraftAttachmentId,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
-  IconCloseFillRegular, IconRefreshOutlineRegular, IconWarningOutlineRegular, Tooltip,
+  IconCheckOutlineRegular, IconCloseFillRegular, IconCopyOutlineRegular, IconRefreshOutlineRegular,
+  IconWarningOutlineRegular, Tooltip, writeImageClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AttachmentRail } from '../AttachmentRail.tsx'
 import type { AttachmentRailItem } from '../AttachmentRail.tsx'
@@ -19,6 +20,15 @@ import css from './ComposerAttachments.module.css'
 interface ComposerRailItem extends AttachmentRailItem {
   attachment: ComposerAttachment
 }
+
+/** Copy outcome shown on the tile that asked for it until its timer expires. */
+interface CopyFeedback {
+  readonly id: DraftAttachmentId
+  readonly copied: boolean
+}
+
+/** How long one copy outcome stays on its tile. */
+const COPY_FEEDBACK_MS = 1200
 
 /** File transfer lookup injected by this attachment implementation. */
 export interface ComposerAttachmentsInjected {
@@ -36,11 +46,37 @@ export function ComposerAttachments({
 }: ComposerAttachmentsInput & InjectFace<ComposerAttachmentsInjected>) {
   const [preview, setPreview] = useState<ComposerImageAttachment | null>(null)
   const [dragActive, setDragActive] = useState(false)
+  const [copyFeedback, setCopyFeedback] = useState<CopyFeedback | null>(null)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const copyEpoch = useRef(0)
   const dragDepth = useRef(0)
   const closePreview = useCallback(() => { setPreview(null) }, [])
+  useEffect(() => () => {
+    copyEpoch.current += 1
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+  }, [])
   useEffect(() => {
-    if (preview !== null && !attachments.some(attachment => attachment.id === preview.id)) setPreview(null)
-  }, [attachments, preview])
+    const live = new Set(attachments.map(attachment => attachment.id))
+    if (preview !== null && !live.has(preview.id)) setPreview(null)
+    if (copyFeedback !== null && !live.has(copyFeedback.id)) setCopyFeedback(null)
+  }, [attachments, preview, copyFeedback])
+  // A refused write reports on the tile; the image itself stays in the draft
+  // either way, so nothing else in the composer changes.
+  const copyImage = useCallback((attachment: ComposerImageAttachment) => {
+    const epoch = copyEpoch.current
+    void writeImageClipboard(attachment.file).then(
+      () => true,
+      () => false,
+    ).then((copied) => {
+      if (epoch !== copyEpoch.current) return
+      setCopyFeedback({ id: attachment.id, copied })
+      if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+      copyTimer.current = setTimeout(() => {
+        copyTimer.current = null
+        setCopyFeedback(null)
+      }, COPY_FEEDBACK_MS)
+    })
+  }, [])
 
   useEffect(() => {
     return installDocumentDropEvents(canAcceptDrop, onAddFiles, dragDepth, setDragActive, readFileDrag)
@@ -92,6 +128,12 @@ export function ComposerAttachments({
               const refusal = upload?.status === 'error' && upload.reason !== undefined
                 ? uploadFailureText(upload.reason)
                 : undefined
+              const feedback = copyFeedback !== null && copyFeedback.id === attachment.id
+                ? copyFeedback.copied ? 'copied' as const : 'failed' as const
+                : undefined
+              const copyLabel = feedback === 'copied'
+                ? t('image.copied')
+                : feedback === 'failed' ? t('image.copyFailed') : t('image.copy')
               return (
                 <div className={css.imageItem}>
                   {refusal !== undefined
@@ -141,6 +183,22 @@ export function ComposerAttachments({
                           : { width: `${String(Math.min(1, upload.loaded / upload.total) * 100)}%` }}
                       />
                     </span>
+                  )}
+                  {/* The bottom-right corner belongs to the progress track while the tile uploads. */}
+                  {upload?.status !== 'uploading' && (
+                    <button
+                      type="button"
+                      className={css.copy}
+                      title={copyLabel}
+                      aria-label={copyLabel}
+                      onClick={() => { copyImage(attachment) }}
+                    >
+                      {feedback === 'copied'
+                        ? <IconCheckOutlineRegular size={12} />
+                        : feedback === 'failed'
+                          ? <IconWarningOutlineRegular size={12} />
+                          : <IconCopyOutlineRegular size={12} />}
+                    </button>
                   )}
                   <button
                     type="button"

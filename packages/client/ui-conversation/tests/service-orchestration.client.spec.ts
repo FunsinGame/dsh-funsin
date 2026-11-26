@@ -138,32 +138,40 @@ describe('ConversationController', () => {
     await b.runtime.dispose()
   })
 
-  it('releases draft previews when their session scope is disposed', async () => {
+  it('keeps a draft preview after its session scope is disposed and revokes it with the client', async () => {
     const b = await bench()
     const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:draft-1')
     const revoked = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
     try {
-      const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
+      const sessionId = b.runtime.sessions.binding('s1')!.session.sessionId
+      const [attachment] = b.root.createDrafts(sessionId, [
         new File([new Uint8Array(4)], 'a.png', { type: 'image/png' }),
       ], INLINE_IMAGES)
       if (attachment === undefined) throw new Error('draft attachment missing')
       b.root.input.for(b.runtime.sessions.scope('s1')!).addAttachments([attachment.id])
       b.reference.release()
       await b.runtime.flush()
+      // The reopened Session's composer restores the draft, so the preview outlives the scope.
+      expect(b.root.draftAttachmentIds(sessionId)).toEqual([attachment.id])
+      expect(b.root.resolveDraftAttachments([attachment.id])).toHaveLength(1)
+      expect(revoked).not.toHaveBeenCalledWith('blob:draft-1')
+
+      await b.runtime.dispose()
       expect(b.root.resolveDraftAttachments([attachment.id])).toEqual([])
       expect(revoked).toHaveBeenCalledWith('blob:draft-1')
     } finally {
       created.mockRestore()
       revoked.mockRestore()
     }
-    await b.runtime.dispose()
   })
 
-  it('releases an unsettled send preview during structural Session teardown', async () => {
+  it('keeps an unsettled send preview through structural Session teardown', async () => {
     const b = await bench()
     const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:detached')
     const revoked = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    const unsettled = Promise.withResolvers<never>()
     try {
+      b.prompt.mockImplementationOnce(() => unsettled.promise)
       const [attachment] = b.root.createDrafts(b.runtime.sessions.binding('s1')!.session.sessionId, [
         new File([Uint8Array.of(1)], 'detached.png', { type: 'image/png' }),
       ], INLINE_IMAGES)
@@ -172,13 +180,16 @@ describe('ConversationController', () => {
       b.shell.submit()
       expect(b.shell.snapshot).toMatchObject({ phase: 'sending', attachmentIds: [attachment.id] })
       await b.runtime.sessions.disposeScopes()
-      expect(b.root.resolveDraftAttachments([attachment.id])).toEqual([])
+      // Nothing was sent, so the unsent image stays on the draft the next composer restores.
+      expect(b.root.resolveDraftAttachments([attachment.id])).toHaveLength(1)
+      expect(revoked).not.toHaveBeenCalledWith('blob:detached')
+
+      await b.runtime.dispose()
       expect(revoked).toHaveBeenCalledWith('blob:detached')
     } finally {
       created.mockRestore()
       revoked.mockRestore()
     }
-    await b.runtime.dispose()
   })
 
   it('classifies image MIME drafts as images and other files as file drafts, uploading images only where accepted', async () => {

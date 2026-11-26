@@ -556,6 +556,42 @@ describe('Conversation inject API', () => {
     await b.runtime.dispose()
   })
 
+  it('restores a draft’s ordered attachments when its Session scope is released and reopened', async () => {
+    const b = await bench()
+    onTestFinished(() => b.runtime.dispose())
+    b.runtime.fileUpload.uploadImage = vi.fn(async () => ({ ok: true, value: { receiptId: 'image-receipt' } }))
+    const composer = b.composerApi(ROOT)
+    const image = new File([Uint8Array.of(1)], 'shot.png', { type: 'image/png' })
+    const notes = new File([Uint8Array.of(2)], 'notes.pdf', { type: 'application/pdf' })
+    expect(composer.addFiles?.([image, notes])).toBeNull()
+    const attached = b.inputApi(ROOT).state.getSnapshot().attachmentIds
+    expect(attached).toHaveLength(2)
+
+    // Switching conversations releases the only reference, so the Session scope and its composer are disposed.
+    b.rootReference.release()
+    await vi.waitFor(() => { expect(b.runtime.sessions.binding(ROOT)).toBeUndefined() })
+
+    const reopened = b.runtime.sessions.retain(ROOT)
+    onTestFinished(() => { reopened.release() })
+    await reopened.ready
+
+    const state = b.inputApi(ROOT).state.getSnapshot()
+    expect(state.attachmentIds).toEqual(attached)
+    const drafts = b.composerApi(ROOT).resolveDraftAttachments?.(state.attachmentIds) ?? []
+    expect(drafts.map(draft => draft.kind)).toEqual(['image', 'file'])
+    expect(drafts.map(draft => draft.id)).toEqual(attached)
+
+    // The restored draft still sends: the staged image and file receipts reach the Host.
+    b.inputApi(ROOT).actions.setDraft('send the restored draft')
+    b.inputApi(ROOT).actions.submit()
+    await vi.waitFor(() => { expect(b.sessionFake.prompt).toHaveBeenCalledOnce() })
+    expect(b.sessionFake.prompt.mock.calls[0]?.[0]).toEqual([
+      { type: 'file', receiptId: 'image-receipt' },
+      { type: 'file', receiptId: 'root-receipt' },
+      { type: 'text', text: 'send the restored draft' },
+    ])
+  })
+
   it('cites shell-named files and folders as @ references and refuses folders without the shell bridge', async () => {
     const browser = await bench()
     const folder = new File([], 'project')

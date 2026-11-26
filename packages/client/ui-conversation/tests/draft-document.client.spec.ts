@@ -794,7 +794,8 @@ describe('draft documents in the input shell', () => {
           expect(shell.snapshot.attachmentIds).toEqual([attachment])
           expect(write).toHaveBeenLastCalledWith(draft)
         } else {
-          expect(shell.dispose()).toEqual([attachment])
+          expect(shell.snapshot.attachmentIds).toEqual([attachment])
+          shell.dispose()
           expect(signal.aborted).toBe(true)
           const disposedDraft = shell.draftSnapshot
           const writes = write.mock.calls.length
