@@ -12,7 +12,7 @@ Status: implemented
 
 每个 Workspace 只有一个新会话：选中空白会话时就是它，否则是最新的空白成员。Workspace 浏览器在选中其他 Session 时仍显示该行，把它排在置顶行和普通行之前，并隐藏历史遗留的重复空白会话。不带选项的 `uiWorkspace.startSession` 通过已有的复用路径打开该空白会话，而不是创建新的 Session；Workspace 没有空白会话时仍会创建。被复用的空白会话保留由客户端持久化的输入框草稿。它的首个 `turn/start` 之后，Host 将其标记为非空白，生成的标题替换“新会话”标签，下一次新建会话会创建下一个空白会话。
 
-复用会在 `session.create` 中指明该空白会话，并使用当前默认 preset。当请求的 preset 定义代次与运行中的不同时，即使 id 相同，Host 也会重新组装；因此重新打开新会话界面不会保留已被替换的组成。这保留了[被复用的空白会话运行请求的 preset](2026-09-29-reused-blank-runs-requested-preset.zh.md) 不再解析过期草稿所记录 preset 的理由，只反转该注记中“普通新建会话创建新 Session”的规则。
+复用会在 `session.create` 中指明该空白会话，并使用当前默认 preset。当请求的 preset 定义代次与运行中的不同时，即使 id 相同，Host 也会重新组装；因此重新打开新会话界面不会保留已被替换的组成。这保留了[被复用的空白会话运行请求的 preset](../../archived/bug-fix/2026-09-29-reused-blank-runs-requested-preset.md) 不再解析过期草稿所记录 preset 的理由，只反转该注记中“普通新建会话创建新 Session”的规则。
 
 ## Alternatives considered
 

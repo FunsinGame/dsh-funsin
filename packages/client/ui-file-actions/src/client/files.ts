@@ -1,6 +1,6 @@
 /** Original-byte transfer, platform save selection, and pasteable image encoding. */
 import { resolveDragFileName } from '@deepseek-ai/dsh-util-file-drag'
-import { writeImageClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
+import { writeImageClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DesktopFileActions, FileActions, FileActionSource, FileSaveResult } from '../types.ts'
 
 /**

@@ -2,13 +2,13 @@
  * Layout plugin, browser half: one register() call contributes AppFrame into
  * the runtime's built-in 'root' slot and, in the same breath, declares the
  * child slots (declaration = exclusive render authority), seats the
- * layout store (panel geometry and the selected activity), and wires the
- * panel-action service face. ctx.layout selects the main panel and controls
- * column geometry; Session selection belongs to the Session Controller. Two
- * further registrations occupy the frame's own chrome seats — the activity bar
- * and the status bar — and declare the holes each one hosts. A last effect
- * seats the theme presenter, which projects ctx.theme snapshots onto
- * document.body.
+ * layout store (panel geometry, whose widths persist in localStorage, and the
+ * selected activity), and wires the panel-action service face. ctx.layout
+ * selects the main panel and controls column geometry; Session selection
+ * belongs to the Session Controller. Two further registrations occupy the
+ * frame's own chrome seats — the activity bar and the status bar — and declare
+ * the holes each one hosts. A last effect seats the theme presenter, which
+ * projects ctx.theme snapshots onto document.body.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -16,8 +16,8 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
-import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
-import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ActivityInfo, PanelInfo } from './service.ts'
 import { ActivityBar } from './ActivityBar.tsx'
 import { AppFrame } from './AppFrame.tsx'
@@ -26,7 +26,7 @@ import {
   moveActivityOrder, readActivityOrder, resolveActivityOrder, writeActivityOrder,
 } from './activity-order.ts'
 import type { AppFrameInjected } from './AppFrame.tsx'
-import { createLayoutStore, WORKSPACE_ACTIVITY } from './stores.ts'
+import { createLayoutStore, LAYOUT_WIDTHS_STORAGE_KEY, saveLayoutWidths, WORKSPACE_ACTIVITY } from './stores.ts'
 import { StatusBar } from './StatusBar.tsx'
 import { LayoutController } from './service.ts'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -54,7 +54,7 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Layout keyboard command labels. */
     'shortcuts.layout': keyof typeof zh
@@ -218,6 +218,11 @@ export interface SidebarOwnerProps {
   width: number
   /** Present the retained sidebar content as an overlay drawer. */
   drawer: boolean
+  /**
+   * True while the frame eases its column tracks after a collapse, expand, or fold change, and false during a
+   * resize drag or a viewport change; a sidebar that sets its own width eases it on the same curve meanwhile.
+   */
+  animating: boolean
 }
 
 /** Right column owner share: resolved normal geometry and opening eligibility. */
@@ -258,10 +263,12 @@ export function apply(ctx: ClientContext): void {
         return () => { query?.removeEventListener('change', listener) }
       },
     }
-    const handle = createLayoutStore()
+    const savedWidths = createSnapshotStore<unknown>(null, { persist: { name: LAYOUT_WIDTHS_STORAGE_KEY } })
+    const handle = createLayoutStore(savedWidths.getSnapshot())
     const instance = handle.create()
     const store: typeof handle = { ...handle, create: () => instance }
     const workbench = ctx.locale.bind('workbench')
+    const disposeWidths = saveLayoutWidths(instance, savedWidths)
     const retainMainPanels = (): void => {
       instance.actions.retainMainPanels(ctx.slots.entries('main').flatMap(entry =>
         entry.options.key === undefined ? [] : [entry.options.key]))
@@ -320,6 +327,10 @@ export function apply(ctx: ClientContext): void {
     const hasActivity = (id: string): boolean => id === WORKSPACE_ACTIVITY
       || (ctx.slots.entries('shell.activitybar.items').some(entry => entry.options.id === id)
         && ctx.slots.entriesOfSlot('shell.activity').some(entry => entry.options.key === id))
+    const sidebarOccupied: HostObservable<boolean> = {
+      getSnapshot: () => ctx.slots.entries('sidebar').length > 0,
+      subscribe: listener => ctx.slots.subscribe('sidebar', listener),
+    }
     const layout = new LayoutController(instance.actions, id =>
       ctx.slots.entries('main').some(entry => entry.options.key === id), panelInfo, hasActivity, activityInfo)
     const disposePanelInfo = ctx.slots.provideRoot({ hooks: { panelInfo: layout.panelInfo } })
@@ -341,7 +352,7 @@ export function apply(ctx: ClientContext): void {
         'shell.leading': { kind: 'single', scope: 'root' },
       },
       store,
-      inject: (): AppFrameInjected => ({ hooks: { foldedLandscape } }),
+      inject: (): AppFrameInjected => ({ hooks: { foldedLandscape, sidebarOccupied } }),
     }, AppFrame)
     // The frame's chrome seats are this package's own occupants, registered the
     // way any plugin would: the activity bar declares the glyph list and the
@@ -397,6 +408,7 @@ export function apply(ctx: ClientContext): void {
       disposeActivityBar()
       disposeRegistration()
       disposePanelInfo()
+      disposeWidths()
       // provide()'s disposer settles asynchronously; teardown is synchronous fire-and-forget.
       void disposeService()
     }

@@ -15,29 +15,29 @@
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-workspace/use-this-package:
-  en: 145f3425fdf9fdb3
-  zh: 6522558177b70d94
+  en: bdb594d0b3eecfcd
+  zh: ca8d8ca897be7540
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/reordering-and-view-options:
-  en: 89b01117616f6a3c
-  zh: 6022c1075be96522
+  en: 5e59653c68fc9318
+  zh: 159b029d2bd005df
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/workspace-tabs:
-  en: da05e11f52b520b6
-  zh: 04aafa70f1ada9dd
+  en: 30fdddb42dd9a26d
+  zh: 10240c19b781e290
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/search:
   en: a8c71cfe8a5339c4
   zh: 09051dc1b9fddceb
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/managing-sessions:
-  en: b16e1345ac95d4b7
-  zh: e7c938b210d8e932
+  en: 72475352ee99950b
+  zh: 9686bb04921072da
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/pending-interactions:
   en: 27089341ac2cbcc4
   zh: 63d818a53a7c20e9
 /deepseek-ai-dsh-client-ui-workspace/use-this-package/active-schedule-markers:
-  en: 1c286f936bfdfca1
-  zh: 29131f48589b59c1
+  en: 3579940a8aa6b26c
+  zh: 3387ac919465fe34
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation:
-  en: 0c108b6153d701fd
-  zh: 11e17f8de5934509
+  en: d6a1e955851f22ca
+  zh: a13750dabfe976da
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/the-directory-flow-hole:
   en: d3334abe13b2f921
   zh: 90467221877a0f89
@@ -54,14 +54,14 @@
   en: ad4a333892f2fe92
   zh: 3a670fd401f4d7a7
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/view-state:
-  en: cc717f5ee20d3dfe
-  zh: 5295eb707c845990
+  en: 513771a8565a55ed
+  zh: d038a2ece53b197f
 /deepseek-ai-dsh-client-ui-workspace/understand-the-implementation/hover-cards:
   en: 8bcb7bd90d7c5773
   zh: 17663be926a099d2
 /deepseek-ai-dsh-client-ui-workspace/further-exploration:
-  en: cb0b5c3c3caa27f5
-  zh: e854ce9c897d1b64
+  en: a467948cc27be40a
+  zh: 5f42de5c0d13a97c
 /deepseek-ai-dsh-client-ui-workspace/model-experience:
   en: 3120df665299c634
   zh: 1d9f365d091d0d2a
@@ -69,8 +69,8 @@
   en: ca75c51c89c2c9b0
   zh: de54f3467ef3b9be
 /deepseek-ai-dsh-client-ui-workspace/known-limitations-and-deferred-work:
-  en: b43e87147d342a8e
-  zh: c672737bf2e32c4c
+  en: 0edc6cc01f47ff7c
+  zh: 5e411e8a94a81c54
 /deepseek-ai-dsh-client-ui-workspace/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

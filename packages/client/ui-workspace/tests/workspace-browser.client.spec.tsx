@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
-  allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate,
+  allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate, responsiveHooks, themeHooks,
 } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
@@ -147,9 +147,11 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     useSessionRetainInfo: () => undefined,
     usePanelInfo, useResource,
     useContextMenu: contextMenuHook(),
-    useContextMenuTarget: selector => selector(null),
+    useContextMenuOpener: selector => selector(null),
     useWorkspaces: hook(workspaceState([])),
     ...allowAllAccess,
+    ...responsiveHooks(),
+    ...themeHooks(),
     useStore: bindSnapshotSelector(store),
     useSectionScroller: () => SECTION_SCROLLER,
     useHostInfo: selector => selector({ home: undefined, isLoopback: true }),

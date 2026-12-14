@@ -6,7 +6,7 @@
  * the drifting snores above it: at the 24 px band size those strokes read as
  * specks, and the closed eye states the sleeping expression on its own.
  */
-import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import markUrl from './assets/brand-whale.png'
 
 /**

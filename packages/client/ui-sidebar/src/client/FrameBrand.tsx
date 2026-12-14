@@ -13,7 +13,7 @@
  * either half.
  */
 import { useLayoutEffect, useRef } from 'react'
-import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SleepingWhale } from './SleepingWhale.tsx'
 import css from './FrameBrand.module.css'
 

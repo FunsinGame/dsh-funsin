@@ -1,4 +1,7 @@
-/** Forward file and folder recognition in original text, without Facts or discovery. */
+/**
+ * Forward file and folder mention candidates in original text, without Facts or discovery.
+ * The node components decide whether a candidate names an existing path.
+ */
 import type { UserTextRule } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { fileReferenceLabel, parseFileReferenceTarget } from './reference-target.ts'
 
@@ -20,6 +23,15 @@ declare module '@deepseek-ai/dsh-client-ui-conversation/client' {
 
 /** One `@` token: an optionally quoted path plus an optional line fragment. */
 const TOKENS = /(?<!\S)(@"[^"\n]+"(?:#L[1-9]\d*(?:-L[1-9]\d*)?)?|@[^\s]+)/gu
+
+/**
+ * Decode the path a complete `@path` or `@"quoted path"` mention names.
+ * @param mention - mention spelling starting with `@`, without trailing sentence punctuation.
+ * @returns the path that file and folder nodes carry.
+ */
+export function mentionPath(mention: string): string {
+  return mention.slice(1).replace(/^"|"$/gu, '')
+}
 
 function nextPath(text: string, from: number, folder: boolean) {
   TOKENS.lastIndex = from

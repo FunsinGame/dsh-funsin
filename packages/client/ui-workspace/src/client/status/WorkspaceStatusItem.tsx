@@ -4,9 +4,9 @@
  * source, so switching tabs, opening a Session from search, or closing the
  * current Workspace updates this item without any bar-level state.
  */
-import { IconFolderCloseRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconFolderCloseRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { CurrentWorkspaceInjected } from '../contract/slots.ts'
 import css from './WorkspaceStatusItem.module.css'
 

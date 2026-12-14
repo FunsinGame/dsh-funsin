@@ -9,6 +9,7 @@
  * listed Workspaces, the occupancy-gated add entry, and the creation hop
  * before `onPick`.
  */
+import { syncedConfig } from '@deepseek-ai/dsh-client-test-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { useRef, useState } from 'react'
@@ -17,8 +18,8 @@ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
-import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SlotTestRuntime, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
 import { apply as applyMenus, inject as injectMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import { apply, inject } from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -82,11 +83,11 @@ async function bench(): Promise<SlotTestRuntime> {
   runtime.releaseWorkspaceSource()
   // Directory picking goes through the probe occupant; the namespace only has
   // to be there for ui-workspace's inject to settle.
-  runtime.remote.provideNamespaces({ directoryPicker: {}, session: {
-    // The tab strip's file-manager verbs ask the Session Remote for a verified
-    // Host path; these specs never open that menu.
-    canOpenWorkspacePath: async () => ({ ok: true, value: false }),
-    openWorkspacePath: async () => ({ ok: true }),
+  runtime.remote.provideNamespaces({ directoryPicker: {}, desktopFiles: {
+    // The tab strip's file-manager verbs ask the Desktop Files Remote for a
+    // verified Host path; these specs never open that menu.
+    canOpen: async () => ({ ok: true, value: false }),
+    open: async () => ({ ok: true }),
   } })
   const locale = new LocaleRuntime(runtime.ctx)
   runtime.ctx.provide('locale', locale)
@@ -100,8 +101,8 @@ async function bench(): Promise<SlotTestRuntime> {
       sessionIds: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
     }] as never
   })
-  await runtime.mount({ inject: [...injectMenus], apply: applyMenus })
-  await runtime.mount({ inject: [...inject], apply })
+  await runtime.mount({ inject: [...injectMenus], apply: applyMenus }, syncedConfig({ resolutionTimeoutMs: 1000 }))
+  await runtime.mount({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
   await runtime.root.declare({} as never, ImportDialog as never)
   runtime.renderRoot()
   return runtime

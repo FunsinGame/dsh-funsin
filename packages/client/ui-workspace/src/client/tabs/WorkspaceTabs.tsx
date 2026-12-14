@@ -21,16 +21,16 @@
  * The strip is the only Workspace list: the sidebar lists the current
  * Workspace's Sessions, never the Workspaces.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
   IconCloseFillRegular, IconFolderCloseRegular, IconFolderOpenRegular, IconPlusOutlineRegular,
   IconQuestionOutlineRegular, IconWarningTriangleOutlineRegular, Menu, StateDot, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
-import type { WorkspaceTabsProps } from '../contract/slots.ts'
+import type { DirectoryFlowOwnerProps, WorkspaceTabsProps } from '../contract/slots.ts'
 import type { WorkspaceTabAttentionState } from '../attention.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceTabs.module.css'
@@ -210,6 +210,30 @@ export function WorkspaceTabs({
     })
   }
 
+  const handleMenuSelect = useCallback((id: string) => {
+    const target = menu
+    setMenu(null)
+    if (target === null) return
+    const tab = tabs.find(candidate => candidate.id === target.id)
+    /* v8 ignore next -- every row targets the tab the menu opened for. */
+    if (tab === undefined) return
+    if (id === OPEN_FOLDER) {
+      openFolder(tab.path)
+      return
+    }
+    if (id === CLOSE_TAB) closeTab(tab.id)
+  }, [menu, tabs, openFolder, closeTab])
+  const handleMenuClose = useCallback(() => { setMenu(null) }, [])
+  const renderTabDirectoryFlow = useCallback(
+    (owner: DirectoryFlowOwnerProps) => renderSlot('shell.workspace.tabs.directoryFlow', owner),
+    [renderSlot],
+  )
+  const handlePick = useCallback((workspaceId: WorkspaceId) => {
+    closeAddWorkspace()
+    selectWorkspace(workspaceId)
+  }, [closeAddWorkspace, selectWorkspace])
+  const handleAddClose = useCallback(() => { closeAddWorkspace() }, [closeAddWorkspace])
+
   return (
     <div className={css.bar}>
       <div className={css.strip} role="tablist" aria-label={t('tabs.aria')}>
@@ -291,20 +315,8 @@ export function WorkspaceTabs({
         open={menu !== null}
         anchor={null}
         items={menuItems}
-        onSelect={(id) => {
-          const target = menu
-          setMenu(null)
-          if (target === null) return
-          const tab = tabs.find(candidate => candidate.id === target.id)
-          /* v8 ignore next -- every row targets the tab the menu opened for. */
-          if (tab === undefined) return
-          if (id === OPEN_FOLDER) {
-            openFolder(tab.path)
-            return
-          }
-          if (id === CLOSE_TAB) closeTab(tab.id)
-        }}
-        onClose={() => { setMenu(null) }}
+        onSelect={handleMenuSelect}
+        onClose={handleMenuClose}
         portal
         contextual
         anchorPoint={menu === null ? undefined : { x: menu.rect.x, y: menu.rect.y }}
@@ -319,14 +331,11 @@ export function WorkspaceTabs({
         useWorkspaces={useWorkspaces}
         createWorkspace={createWorkspace}
         useDirectoryFlow={useDirectoryFlow}
-        renderDirectoryFlow={owner => renderSlot('shell.workspace.tabs.directoryFlow', owner)}
+        renderDirectoryFlow={renderTabDirectoryFlow}
         addOnly
         onBusyChange={setDirectoryBusy}
-        onPick={(workspaceId) => {
-          closeAddWorkspace()
-          selectWorkspace(workspaceId)
-        }}
-        onClose={() => { closeAddWorkspace() }}
+        onPick={handlePick}
+        onClose={handleAddClose}
       />
     </div>
   )

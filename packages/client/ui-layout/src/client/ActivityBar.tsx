@@ -12,7 +12,7 @@
  * resulting order so the next launch keeps the arrangement.
  */
 import { useState } from 'react'
-import { IconFolderCloseRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconFolderCloseRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ActivityBarProps, ActivityDropHalf } from './contract.ts'
 import css from './ActivityBar.module.css'
 

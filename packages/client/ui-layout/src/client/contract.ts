@@ -6,7 +6,7 @@
  */
 import type {
   HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { createLayoutStore } from './stores.ts'
 
 /** Which side of the anchor entry a dragged rail item lands on. */

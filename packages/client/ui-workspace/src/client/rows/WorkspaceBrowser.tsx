@@ -15,14 +15,14 @@
  * Search stays registry-wide: it is the one route to a Session outside the
  * current Workspace, and each result names its Workspace.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
   AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
   IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular, IconEditOutlineRegular,
   IconEllipsisOutlineRegular, IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular, Menu, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   SessionListState, SessionSearchResultItem,
 } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -32,7 +32,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceBrowserProps } from '../contract/slots.ts'
 import type { ArchivedFilter, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
 import {
-  deriveFlat, deriveSearchResults, newSessionId, orderByRecency, pinNewSession, reconcileManualOrder, sessionSearchIndex,
+  currentRowSessionId, deriveFlat, deriveSearchResults, newSessionId, orderByRecency, pinNewSession, reconcileManualOrder,
+  sessionSearchIndex,
 } from '../tree.ts'
 import { SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import css from './WorkspaceBrowser.module.css'
@@ -130,10 +131,18 @@ function ViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedFilte
   t: WorkspaceBrowserProps['t']
 }) {
   const [open, setOpen] = useState(false)
+  const closeOptions = useCallback((): void => { setOpen(false) }, [])
+  const handleSelect = useCallback((id: string): void => {
+    if (id === 'manual' || id === 'updated') onOrderPick(id)
+    else if (id === 'hide-archived') onArchivedFilterPick('default')
+    else if (id === 'show-archived') onArchivedFilterPick('show')
+    else if (id === 'only-archived') onArchivedFilterPick('only')
+    setOpen(false)
+  }, [onOrderPick, onArchivedFilterPick])
   return (
     <Menu
       open={open}
-      onClose={() => { setOpen(false) }}
+      onClose={closeOptions}
       items={[
         { type: 'label' as const, id: 'order-by', text: t('orderBy.label') },
         { id: 'manual', label: t('orderBy.manual'), icon: <IconChevronsUpDownOutlineRegular /> },
@@ -148,13 +157,7 @@ function ViewOptionsMenu({ orderBy, archivedFilter, onOrderPick, onArchivedFilte
         orderBy,
         { default: 'hide-archived', show: 'show-archived', only: 'only-archived' }[archivedFilter],
       ]}
-      onSelect={(id) => {
-        if (id === 'manual' || id === 'updated') onOrderPick(id)
-        else if (id === 'hide-archived') onArchivedFilterPick('default')
-        else if (id === 'show-archived') onArchivedFilterPick('show')
-        else if (id === 'only-archived') onArchivedFilterPick('only')
-        setOpen(false)
-      }}
+      onSelect={handleSelect}
       align="end"
       dense
       listClassName={css.viewOptionsMenu}
@@ -234,11 +237,11 @@ function sessionDragOrder(
 function SessionList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, current,
   open, onSessionRenameRequest, setSessionOrder, revealSessionId, onSessionRevealed,
-  renderSlot, renderFactorySlot, useContextMenuTarget, useContextMenu, useSessionAccess, home,
+  renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu, useSessionAccess, home,
   animationResetKey, ready, t,
 }: Pick<
   WorkspaceBrowserProps,
-  'useSessionStatus' | 'open' | 'renderSlot' | 'renderFactorySlot' | 'useContextMenuTarget' | 'useContextMenu'
+  'useSessionStatus' | 'open' | 'renderSlot' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'
   | 'useSessionAccess' | 't'
 > & {
   /** Always-mounted Session list snapshot. */
@@ -297,6 +300,9 @@ function SessionList({
     const nextOrder = sessionDragOrder(sessionIds, renderedSessions, activeDrag, over)
     if (nextOrder !== undefined) setSessionOrder(nextOrder)
   }
+  const handleReveal = useCallback((): void => {
+    if (revealSessionId !== undefined) onSessionRevealed(revealSessionId)
+  }, [onSessionRevealed, revealSessionId])
 
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
@@ -314,6 +320,7 @@ function SessionList({
           const active = drag !== null && drag.pinned === node.pinned
           const normalizeHalf = (half: 'before' | 'after'): 'before' | 'after' =>
             node.blank ? 'after' : half
+
           return (
             <SessionNodeItem
               key={node.id}
@@ -324,13 +331,11 @@ function SessionList({
               onRenameRequest={onSessionRenameRequest}
               renderSlot={renderSlot}
               renderFactorySlot={renderFactorySlot}
-              useContextMenuTarget={useContextMenuTarget}
+              useContextMenuOpener={useContextMenuOpener}
               useContextMenu={useContextMenu}
               useSessionAccess={useSessionAccess}
               home={home}
-              onReveal={node.id === revealSessionId
-                ? () => { onSessionRevealed(node.id) }
-                : undefined}
+              onReveal={node.id === revealSessionId ? handleReveal : undefined}
               drag={{
                 start: () => {
                   dropCommitted.current = false
@@ -348,8 +353,8 @@ function SessionList({
                   if (drag === null) return
                   commitDrag(drag, { id: node.id, half: normalizeHalf(half) })
                 },
-                end: () => {
-                  if (drag?.over !== null && drag?.over !== undefined) commitDrag(drag, drag.over)
+                end: (claimed) => {
+                  if (!claimed && drag?.over !== null && drag?.over !== undefined) commitDrag(drag, drag.over)
                   else setDrag(null)
                   dropCommitted.current = false
                 },
@@ -453,7 +458,7 @@ function SearchResults({
   const pending = currentRemote.status === 'loading'
   const currentId = panelActive
     ? undefined
-    : Object.values(list.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
+    : currentRowSessionId(list)
 
   return (
     <div className={clsx(css.treeBody, css.wide)}>
@@ -534,7 +539,7 @@ export function WorkspaceBrowser({
   requestSearch,
   renderSlot,
   renderFactorySlot,
-  useContextMenuTarget,
+  useContextMenuOpener,
   useContextMenu,
   t,
 }: WorkspaceBrowserProps) {
@@ -572,17 +577,16 @@ export function WorkspaceBrowser({
   const sessionOrderByAccount = useStore(s => s.sessionOrderByAccount)
   // Archived sessions are not openable: the row stays visible under the
   // filter but a click explains instead of navigating.
-  const guardedOpen = (sessionId: SessionId): void => {
+  const guardedOpen = useCallback((sessionId: SessionId): void => {
     if (archivedSessionIds.includes(sessionId)) {
       notifyArchivedNotOpenable()
       return
     }
     open(sessionId)
-  }
-  const leaveArchivedOnly = (): void => { actions.setArchivedFilter('default') }
+  }, [archivedSessionIds, notifyArchivedNotOpenable, open])
+  const leaveArchivedOnly = useCallback((): void => { actions.setArchivedFilter('default') }, [actions])
   const workspaceReady = workspacePhase === 'ready' && workspaceStreamState !== 'loading'
-  const mainSessionId = Object.values(list.byId)
-    .find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
+  const mainSessionId = currentRowSessionId(list)
   const orderState = useMemo(
     () => ({ pinnedSessionIds, archivedSessionIds }),
     [archivedSessionIds, pinnedSessionIds],
@@ -640,9 +644,9 @@ export function WorkspaceBrowser({
     sessionOrderByAccount,
     workspaceReady,
   ])
-  const saveSessionOrder = (order: readonly string[]): void => {
+  const saveSessionOrder = useCallback((order: readonly string[]): void => {
     actions.setSessionOrder(accountKey ?? '', order, activeSessionOrders)
-  }
+  }, [accountKey, actions, activeSessionOrders])
   // The query outlives the list and the input (both wide-only) so collapsing
   // does not silently drop an in-progress filter.
   const [query, setQuery] = useState('')
@@ -658,7 +662,7 @@ export function WorkspaceBrowser({
   const searchRoot = useRef<HTMLDivElement | null>(null)
   const searchInput = useRef<HTMLInputElement | null>(null)
 
-  const openSearchResult = (sessionId: SessionId): void => {
+  const openSearchResult = useCallback((sessionId: SessionId): void => {
     if (archivedSessionIds.includes(sessionId)) {
       notifyArchivedNotOpenable()
       return
@@ -667,10 +671,10 @@ export function WorkspaceBrowser({
     setQuery('')
     setSearchExpanded(false)
     open(sessionId)
-  }
-  const acknowledgeSessionReveal = (sessionId: SessionId): void => {
+  }, [archivedSessionIds, notifyArchivedNotOpenable, open])
+  const acknowledgeSessionReveal = useCallback((sessionId: SessionId): void => {
     setRevealSessionId(current => current === sessionId ? undefined : current)
-  }
+  }, [])
   useEffect(() => {
     if (normalizedQuery !== '') setRevealSessionId(undefined)
   }, [normalizedQuery])
@@ -709,7 +713,7 @@ export function WorkspaceBrowser({
   useEffect(() => {
     if (!wide || !searchExpanded || searchOnExpand) return
     const onClick = (event: MouseEvent): void => {
-      if (!(event.target instanceof Node) || searchRoot.current?.contains(event.target) === true) return
+      if (searchRoot.current?.contains(event.target as Node) === true) return
       searchInput.current?.blur()
       if (normalizedQuery !== '') return
       setSearchExpanded(false)
@@ -760,21 +764,30 @@ export function WorkspaceBrowser({
   // the dialog outlives a row unmount during collapse.
   const workspaceActionRequest = useWorkspaceActionRequest(value => value)
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
+  const handleOrderPick = useCallback((mode: SessionOrderBy): void => {
+    actions.setOrderBy(mode, activeSessionOrders)
+  }, [actions, activeSessionOrders])
+  const closeWorkspaceMenu = useCallback((): void => { setWorkspaceMenuOpen(false) }, [])
+  const handleWorkspaceMenuSelect = useCallback((id: string): void => {
+    setWorkspaceMenuOpen(false)
+    /* v8 ignore next -- Menu emits only the rename row supplied above. */
+    if (id !== 'rename' || currentWorkspace === undefined) return
+    requestWorkspaceAction(currentWorkspace.workspaceId, currentWorkspace.title, 'rename')
+  }, [currentWorkspace, requestWorkspaceAction])
 
   // The search results' restore button; the row actions own the rest of the
   // Session verbs as slot entries.
-  const onSessionUnarchive = (sessionId: SessionNode['id']) => {
+  const onSessionUnarchive = useCallback((sessionId: SessionNode['id']) => {
     unarchiveSession(sessionId).catch((reason: unknown) => {
       console.warn('session unarchive rejected:', reason)
     })
-  }
+  }, [unarchiveSession])
 
   // The section names the Workspace it lists; a registry with no current
   // Workspace falls back to the area's own name.
   const workspaceTitle = currentWorkspace?.title ?? t('section.workspaces')
   const revealInCurrentWorkspace = revealSessionId !== undefined
     && currentWorkspace?.sessionIds.includes(revealSessionId) === true
-
   return (
     <div className={clsx(css.root, !wide && css.rail)}>
       <div className={css.sectionHeader} data-sidebar-workspace-header="">
@@ -847,7 +860,7 @@ export function WorkspaceBrowser({
             <ViewOptionsMenu
               orderBy={orderBy}
               archivedFilter={archivedFilter}
-              onOrderPick={(mode) => { actions.setOrderBy(mode, activeSessionOrders) }}
+              onOrderPick={handleOrderPick}
               onArchivedFilterPick={actions.setArchivedFilter}
               t={t}
             />
@@ -857,16 +870,11 @@ export function WorkspaceBrowser({
           {wide && currentWorkspace !== undefined && (
             <Menu
               open={workspaceMenuOpen}
-              onClose={() => { setWorkspaceMenuOpen(false) }}
+              onClose={closeWorkspaceMenu}
               items={[
                 { id: 'rename', label: t('rename.workspace.title'), icon: <IconEditOutlineRegular /> },
               ]}
-              onSelect={(id) => {
-                setWorkspaceMenuOpen(false)
-                /* v8 ignore next -- Menu emits only the rename row supplied above. */
-                if (id !== 'rename') return
-                requestWorkspaceAction(currentWorkspace.workspaceId, currentWorkspace.title, 'rename')
-              }}
+              onSelect={handleWorkspaceMenuSelect}
               align="end"
               dense
               portal
@@ -885,6 +893,7 @@ export function WorkspaceBrowser({
             />
           )}
         </div>
+
       </div>
 
       {/* The collapsed rail keeps search as its own 36px control. */}
@@ -943,7 +952,7 @@ export function WorkspaceBrowser({
               onSessionRenameRequest={requestSessionRename}
               renderSlot={renderSlot}
               renderFactorySlot={renderFactorySlot}
-              useContextMenuTarget={useContextMenuTarget}
+              useContextMenuOpener={useContextMenuOpener}
               useContextMenu={useContextMenu}
               useSessionAccess={useSessionAccess}
               home={home}

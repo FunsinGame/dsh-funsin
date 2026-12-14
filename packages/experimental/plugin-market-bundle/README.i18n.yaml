@@ -15,8 +15,11 @@
   en: 76368b6b1da79c80
   zh: 434cf3c1f5db33cd
 /deepseek-ai-dsh-experimental-plugin-market-bundle/use-this-package:
-  en: d69f97d8da151471
-  zh: 8309af9eceb68e3b
+  en: bbff250eba0f1b89
+  zh: b20a47f82d8ab6e0
+/deepseek-ai-dsh-experimental-plugin-market-bundle/open-plugins-in-the-web-activity-bar-and-switch-on-custom-plugin-indexes-under-experimental-plugins-the-page-then-shows-the-installed-and-discover-tabs-use-discover-to-add-direct-json-addresses-or-git-repositories-including-private-repositories-the-host-can-access-and-install-their-bundles-switching-the-bundle-off-removes-the-discover-tab-and-the-plugin-market-tool-the-saved-index-sources-stay-in-the-profile:
+  en: f6ee4ad058d84d95
+  zh: 3a5e0dc31a039d38
 /deepseek-ai-dsh-experimental-plugin-market-bundle/understand-the-implementation:
   en: 6cdb2c0f794b001f
   zh: f18ba67b927b09b8

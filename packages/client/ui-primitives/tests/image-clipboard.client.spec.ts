@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Pasteable image clipboard writes: PNG pass-through, re-encoding, and refusals. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { writeImageClipboard } from '../src/clipboard.ts'
+import { writeImageClipboard } from '../src/client/clipboard.ts'
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 const write = vi.fn<(items: unknown[]) => Promise<void>>()

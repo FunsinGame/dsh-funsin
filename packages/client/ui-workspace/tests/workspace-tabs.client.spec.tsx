@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
-import { allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { DirectoryFlowOwnerProps, WorkspaceTabsProps } from '../src/client/contract/slots.ts'
@@ -72,6 +72,8 @@ function mount(overrides: Partial<WorkspaceTabsProps> = {}) {
     useSessionRetainInfo: () => undefined,
     usePanelInfo, useResource, useContextMenu: contextMenuHook(),
     ...allowAllAccess,
+    ...responsiveHooks(),
+    ...themeHooks(),
     selectWorkspace: vi.fn(),
     reorderWorkspace: vi.fn(async () => {}),
     closeWorkspace: vi.fn(async () => {}),
