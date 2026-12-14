@@ -107,7 +107,7 @@ function mountFrame(windowWidth = contentWidth, content?: AppFrameProps['renderS
       useContextMenu={contextMenuHook()} useResource={useResource}
       useWorkspaces={sel => sel(workspaceState)}
       {...allowAllAccess}
-      t={key => key === 'brand.name' ? 'deepsleep' : key}
+      t={key => key === 'brand.name' ? 'DeepSleep' : key}
     />
   )
   const utils = render(element())
@@ -198,7 +198,7 @@ afterEach(() => {
 describe('AppFrame', () => {
   it('localizes the product title without a configured build title', () => {
     mountFrame()
-    expect(document.title).toBe('deepsleep')
+    expect(document.title).toBe('DeepSleep')
   })
 
   it('follows the selected durable Session title', () => {
@@ -329,7 +329,7 @@ describe('AppFrame', () => {
       expect(instance.getSnapshot().layoutInfo).toBe(layoutInfo)
       expect(tracks(frame)).toEqual([280, 0])
       expect(selectedSession).toBe(sessionId)
-      expect(document.title).toBe(panelId === null ? 'Session title — deepsleep' : 'deepsleep')
+      expect(document.title).toBe(panelId === null ? 'Session title — DeepSleep' : 'DeepSleep')
     }
   })
 })

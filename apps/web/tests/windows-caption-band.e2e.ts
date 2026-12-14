@@ -60,10 +60,10 @@ it('keeps the brand on the Windows caption line, above the collapsed brand band'
       })
       await page.goto(scaffold.authenticatedUrl)
       await page.locator('[data-frame-brand]').waitFor()
-      // This build's fallback brand: the sleeping-whale mark and the deepsleep
+      // This build's fallback brand: the sleeping-whale mark and the DeepSleep
       // wordmark, both in the caption line.
-      await expect.poll(async () => page.locator('[data-frame-brand] svg').count()).toBe(1)
-      expect(await page.locator('[data-frame-brand]').innerText()).toContain('deepsleep')
+      await expect.poll(async () => page.locator('[data-frame-brand] img').count()).toBe(1)
+      expect(await page.locator('[data-frame-brand]').innerText()).toContain('DeepSleep')
       await expect.poll(async () => (await geometry(page)).captionControlsStart).not.toBe('')
       const box = await geometry(page)
       // One line: the brand fills the 40px caption strip, the frame's own brand

@@ -8,7 +8,7 @@
  * caption instead — one line with the native menus — and publishes its right
  * edge so the caption controls and the menus start after it.
  *
- * The fallback mark is the sleeping whale and the fallback name is `deepsleep`;
+ * The fallback mark is the sleeping whale and the fallback name is `DeepSleep`;
  * occupants of `shell.header.brand.mark` and `shell.header.brand.name` replace
  * either half.
  */

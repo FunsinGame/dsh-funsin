@@ -103,14 +103,14 @@ describe('FrameBrand', () => {
     }
   })
 
-  it('falls back to the sleeping whale and the deepsleep wordmark with its build badge', () => {
+  it('falls back to the sleeping-whale mark and the DeepSleep wordmark with its build badge', () => {
     vi.stubEnv('DSH_CLIENT_COMMIT_HASH', '0123456')
     vi.stubEnv('DSH_CLIENT_GIT_DIRTY', 'true')
     vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3-rc.4')
     const { container } = mountSlots(false)
     expect(screen.getByText(BRAND_NAME)).toBeTruthy()
     expect(screen.getByText('1.2.3-rc.4-0123456-dirty')).toBeTruthy()
-    expect(container.querySelector('svg')).not.toBeNull()
+    expect(container.querySelector('[data-frame-brand] img')?.getAttribute('src')).toMatch(/brand-whale/)
   })
 
   it.each([
