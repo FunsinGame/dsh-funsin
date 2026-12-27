@@ -4,11 +4,12 @@
  * child slots (declaration = exclusive render authority), seats the
  * layout store (panel geometry, whose widths persist in localStorage, and the
  * selected activity), and wires the panel-action service face. ctx.layout
- * selects the main panel and controls column geometry; Session selection
- * belongs to the Session Controller. Two further registrations occupy the
- * frame's own chrome seats — the activity bar and the status bar — and declare
- * the holes each one hosts. A last effect seats the theme presenter, which
- * projects ctx.theme snapshots onto document.body.
+ * selects the main panel, the activity and controls column geometry; Session
+ * selection belongs to the Session Controller. Two further registrations
+ * occupy the frame's own chrome seats — the activity bar and the status bar —
+ * and declare the holes each one hosts. A last effect seats the theme
+ * presenter, which projects ctx.theme snapshots onto document.body.
+ * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'

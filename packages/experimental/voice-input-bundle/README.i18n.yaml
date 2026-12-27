@@ -15,11 +15,8 @@
   en: d152484eb41ac6b4
   zh: 364c80ee00a374ff
 /deepseek-ai-dsh-experimental-voice-input-bundle/use-this-package:
-  en: 5628e2d0e652ebac
-  zh: 6a3d7917670b4387
-/deepseek-ai-dsh-experimental-voice-input-bundle/recognition-defaults-to-automatic-a-signed-in-deepseek-account-or-a-configured-deepseek-api-key-uses-the-deepseek-cloud-provider-otherwise-the-local-sensevoice-provider-the-cloud-provider-sends-recordings-to-the-deepseek-service-as-its-readme-describes:
-  en: d7994bfd86379019
-  zh: 2d67bf9930ed94d4
+  en: f87fc6f127d9cd92
+  zh: 3d55ec437ac874f0
 /deepseek-ai-dsh-experimental-voice-input-bundle/understand-the-implementation:
   en: 5bfdbed7273d1c6d
   zh: ae98b1fe3945147e

@@ -103,7 +103,7 @@ root 注册通过注入的可观察源提供横屏折叠状态，由渲染器负
 
 `selectPanel(id)` 在改变选中态前检查实时 `main` 注册表；缺失的 key 会抛错并保留当前面板。`beginNavigation()` 为异步 UI 导航返回 abort signal。后续调用、有效面板选择（包括重复选择）或布局释放会中止该 signal，但不取消底层会话创建。消费方在提交导航或搬移草稿前检查 signal。
 
-一次注册声明框架的子 slot，并绑定 `ctx.layout` 的 `selectPanel`、`selectActivity`、`toggleSidebar`、`openRightbar(track, fullscreen)` 与 `closeRightbar`。另两次注册占据框架自己的 chrome 座：活动栏声明 `shell.activitybar.items`，状态栏声明 `shell.statusbar.left` 与 `shell.statusbar.right`。三者共用同一个 root 存储，把 `panelInfo` 选中态、`activityInfo` 选中态与 `layoutInfo` 测量、宽度偏好、呈现报告分开。注册从 localStorage 条目 `dsh.layout.widths` 恢复宽度偏好：缺失或无效的成员保留默认值，侧边栏宽度钳制到其拖动范围，右侧面板宽度保留 300px 下限，70% 上限由框架在渲染时施加。任一宽度变化时（包括拖动的每一帧）都会保存两个宽度，右侧面板首次打开时的默认宽度除外。按下手柄但未移动不会改变任何宽度。可见的活动栏列表把保存的活动栏顺序与 `shell.activitybar.items` 账本合并成快照存储（id、解析后的标签、内置标记），在注册、重排与语言变化时刷新；已保存的 id 保持相对顺序，未列出的条目按注册顺序跟在后面，被选中项离开账本时回落到 `workspace`。`ctx.layout.panelInfo` 与标准 `usePanelInfo` hook 共用同一个选中态来源；AppFrame 订阅引用稳定的布局对象。`rightbar` owner 提供实际 `width`、`viewportWidth`，以及表示能否以普通模式呈现的 `canShow`；占用方在空间不足时执行确定性的收起，变宽不自行重新展开。全屏隐藏宽度手柄，但不自行释放占用方要求保留的轨道。AppFrame 保持各列容器挂载。右栏的 root 控制器仅在选中会话界面时，经 `SessionProvider` 渲染 `rightbar.session`；内容卸载时的报告释放轨道。独立的标题组件仅在会话界面可见时使用所选会话标题，以构建配置的产品标题或本地化 `common.brand.name` 为回退值；语言变化会更新该回退值。主题呈现器是第二个 effect：从解析后的快照做纯 DOM 写入——初始状态经 getter 读取一次，此后仅事件驱动，不经过 React。它先应用调色板、字号、字体列表与 token 变量，再把渲染出的背景测量为唯一的颜色依据。全屏呈现禁用网格和手柄过渡；占用方完全覆盖框架后才报告新的列布局。退出全屏时，框架先保持无过渡并安装目标布局：关闭移除右轨道，恢复保留右轨道。后续普通几何操作恢复正常过渡。
+一次注册声明框架的子 slot，并绑定 `ctx.layout` 的 `selectPanel`、`selectActivity`、`toggleSidebar`、`openRightbar(track, fullscreen, instant?)` 与 `closeRightbar(instant?)`。另两次注册占据框架自己的 chrome 座：活动栏声明 `shell.activitybar.items`，状态栏声明 `shell.statusbar.left` 与 `shell.statusbar.right`。三者共用同一个 root 存储，把 `panelInfo` 选中态、`activityInfo` 选中态与 `layoutInfo` 测量、宽度偏好、呈现报告分开。注册从 localStorage 条目 `dsh.layout.widths` 恢复宽度偏好：缺失或无效的成员保留默认值，侧边栏宽度钳制到其拖动范围，右侧面板宽度保留 300px 下限，70% 上限由框架在渲染时施加。任一宽度变化时（包括拖动的每一帧）都会保存两个宽度，右侧面板首次打开时的默认宽度除外。按下手柄但未移动不会改变任何宽度。可见的活动栏列表把保存的活动栏顺序与 `shell.activitybar.items` 账本合并成快照存储（id、解析后的标签、内置标记），在注册、重排与语言变化时刷新；已保存的 id 保持相对顺序，未列出的条目按注册顺序跟在后面，被选中项离开账本时回落到 `workspace`。`ctx.layout.panelInfo` 与标准 `usePanelInfo` hook 共用同一个选中态来源；`ctx.layout.activityInfo` 与活动栏共用同一个活动选中态来源；AppFrame 订阅引用稳定的布局对象。`rightbar` owner 提供实际 `width`、`viewportWidth`，以及表示能否以普通模式呈现的 `canShow`；占用方在空间不足时执行确定性的收起，变宽不自行重新展开。全屏隐藏宽度手柄，但不自行释放占用方要求保留的轨道。AppFrame 保持各列容器挂载。右栏的 root 控制器仅在选中会话界面时，经 `SessionProvider` 渲染 `rightbar.session`；屏幕上没有会话时，占用方报告无面板，轨道随之释放。独立的标题组件仅在会话界面可见时使用所选会话标题，以构建配置的产品标题或本地化 `common.brand.name` 为回退值；语言变化会更新该回退值。主题呈现器是第二个 effect：从解析后的快照做纯 DOM 写入——初始状态经 getter 读取一次，此后仅事件驱动，不经过 React。它先应用调色板、字号、字体列表与 token 变量，再把渲染出的背景测量为唯一的颜色依据。全屏呈现禁用网格和手柄过渡；占用方完全覆盖框架后才报告新的列布局。退出全屏时，框架先保持无过渡并安装目标布局：关闭移除右轨道，恢复保留右轨道。占用方标记为 `instant` 的报告以同样方式安装。后续普通几何操作恢复正常过渡。
 
 </details>
 
@@ -144,6 +144,7 @@ root 注册通过注入的可观察源提供横屏折叠状态，由渲染器负
 - **活动栏是固定 48px 轨道**——即使没有任何注册条目也预留该宽度，插件无法加宽或隐藏它。
 - **窗口 chrome 几何不随活动栏移动**——活动栏只占用工作台行，因此 macOS 的 `shell.leading` 座与 Windows 标题栏保持原有内缩，活动栏自顶部区带之下开始。
 - **轨道与面板仅在动画期间沿同一条曲线运动**——离散开合时框架设置 `data-animating`，非拖拽期间把同一状态作为 `animating` owner prop 交给侧边栏，其轨道过渡和占用方的滑入读取同一组时长与缓动变量；占用方若自用一套，挤压时面板边缘就会与会话界面的边缘脱开。拖拽和即时呈现切换不带过渡，因此该曲线不覆盖它们。
+- **被禁用的过渡持续到下一次几何操作**——退出全屏或收到 `instant` 报告之后，如果折叠状态切换或 `sidebar` slot 的占用变化先于任何几何操作发生，这次变化不带过渡。
 - **挤压重排期间无滚动锚定**——布局变化可能移动读者的视口。
 
 <a id="dev-note"></a>

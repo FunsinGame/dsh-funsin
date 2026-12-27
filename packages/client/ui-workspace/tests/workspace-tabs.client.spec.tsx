@@ -3,7 +3,7 @@ import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/clien
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
-import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { DirectoryFlowOwnerProps, WorkspaceTabsProps } from '../src/client/contract/slots.ts'
 import type { WorkspaceTabAttentionMap } from '../src/client/attention.ts'
@@ -27,7 +27,7 @@ function hook<T>(snapshot: T) {
 }
 
 const workspace = (id: string, path = `/projects/${id}`, title = id): WorkspaceView => ({
-  workspaceId: wid(id), path, title, sessionIds: [],
+  workspaceId: wid(id), defaultEnvironmentId: `env-${id}` as EnvironmentId, path, title, sessionIds: [],
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 })
 

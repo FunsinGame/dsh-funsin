@@ -10,7 +10,8 @@ import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { RowDragProps } from '../src/client/rows/Rows.tsx'
-import { SearchResultItem, SessionNodeItem as SessionNodeItemComponent } from '../src/client/rows/Rows.tsx'
+import { SessionNodeItem as SessionNodeItemComponent } from '../src/client/rows/Rows.tsx'
+import { SearchResultItem as SearchResultItemComponent } from '../src/client/rows/SearchResultItem.tsx'
 import type { SearchResultNode, SessionNode } from '../src/client/tree.ts'
 import { en, zh } from '../src/client/locales.ts'
 import rowCss from '../src/client/rows/Rows.module.css'
@@ -34,6 +35,7 @@ type RowSlotName =
   | 'sidebar.session.row.hover'
 type RowRenderSlot = PropsRenderSlots<RowSlotName>['renderSlot']
 type SessionNodeItemProps = ComponentProps<typeof SessionNodeItemComponent>
+type SearchResultItemProps = ComponentProps<typeof SearchResultItemComponent>
 
 const renderNoRowEntries: RowRenderSlot = () => null
 
@@ -57,6 +59,18 @@ function SessionNodeItem({ renderSlot = renderNoRowEntries, onRenameRequest = ()
     useContextMenuOpener={useContextMenuOpener} useSessionAccess={useSessionAccess} />
 }
 
+
+/** A search row as a case states it; the list-row facts it omits default to an unpinned, started Session. */
+type SearchRow = Omit<SearchResultNode, 'blank' | 'pinned' | 'updatedAt'>
+  & Partial<Pick<SearchResultNode, 'blank' | 'pinned' | 'updatedAt'>>
+
+// Direct search-row specs render an empty hover section at time zero unless the case supplies them.
+function SearchResultItem({ renderSlot = renderNoRowEntries, now = 0, query = '', result, ...props }: Omit<
+  SearchResultItemProps, 'renderSlot' | 'now' | 'result' | 'query'
+> & Partial<Pick<SearchResultItemProps, 'renderSlot' | 'now' | 'query'>> & { result: SearchRow }) {
+  return <SearchResultItemComponent {...props} renderSlot={renderSlot} now={now} query={query}
+    result={{ blank: false, pinned: false, updatedAt: 0, ...result }} />
+}
 
 /** Half detection reads the row rect; jsdom rects are all-zero by default. */
 function stubRect(row: HTMLElement): void {
@@ -202,7 +216,7 @@ describe('workspace browser rows', () => {
 
   it('renders a selected content-search row and opens only its session', () => {
     const onOpen = vi.fn()
-    const result: SearchResultNode = {
+    const result: SearchRow = {
       id: sid('result'),
       title: 'Result title',
       workspace: 'Workspace context',
@@ -216,7 +230,6 @@ describe('workspace browser rows', () => {
       onUnarchive={vi.fn()} useSessionAccess={allowAllAccess.useSessionAccess} t={t} />)
     const row = screen.getByRole('treeitem')
     expect(row.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByText('Workspace context')).toBeTruthy()
     expect(screen.getByText('matching message excerpt')).toBeTruthy()
     expect(row.querySelector('[data-state="ongoing"]')).toBeTruthy()
     expect(screen.getByText('进行中')).toBeTruthy()
@@ -226,7 +239,7 @@ describe('workspace browser rows', () => {
   })
 
   it('withholds the search-result restore control while the Session access excludes unarchiving', () => {
-    const result: SearchResultNode = {
+    const result: SearchRow = {
       id: sid('archived-result'), title: 'Archived', workspace: 'Project',
       running: false, runningSubagentCount: 0, completed: false, failed: false, archived: true,
     }
@@ -248,7 +261,7 @@ describe('workspace browser rows', () => {
     ['plan-review', '计划待审'],
     ['question', '等待回答'],
   ] as const)('shows %s ahead of running in search results', (pendingInteraction, label) => {
-    const result: SearchResultNode = {
+    const result: SearchRow = {
       id: sid(pendingInteraction), title: 'Needs input', workspace: 'Project',
       pendingInteraction, running: true, runningSubagentCount: 0, completed: false, failed: false, archived: false,
     }
@@ -1021,7 +1034,7 @@ describe('workspace browser rows', () => {
   })
 
   it('flags an archived content-search result', () => {
-    const result: SearchResultNode = {
+    const result: SearchRow = {
       id: sid('result'), title: 'Old result', workspace: 'Workspace context',
       running: false, runningSubagentCount: 0, completed: false, failed: false, archived: true,
     }
@@ -1193,7 +1206,7 @@ it.each([['未命名', t], ['Untitled', tEn]])('labels unnamed history as %s', (
 })
 
 it.each([['未命名', t], ['Untitled', tEn]])('labels unnamed search results as %s', (label, translate) => {
-  const result: SearchResultNode = { id: sid('unnamed-search'), title: '', workspace: 'Project',
+  const result: SearchRow = { id: sid('unnamed-search'), title: '', workspace: 'Project',
     running: false, runningSubagentCount: 0, completed: false, failed: false, archived: false }
   const onOpen = vi.fn()
   render(<SearchResultItem result={result} currentId={undefined} onOpen={onOpen}

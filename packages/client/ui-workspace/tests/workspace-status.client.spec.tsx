@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
-import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { DEFAULT_WORKSPACE_DIRECTORY } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
 import { WorkspaceStatusItem } from '../src/client/status/WorkspaceStatusItem.tsx'
 import type { WorkspaceStatusItemProps } from '../src/client/status/WorkspaceStatusItem.tsx'
@@ -15,6 +15,7 @@ function snapshot(items: readonly { workspaceId: string; title: string }[]): Wor
   return {
     items: items.map(({ workspaceId, title }) => ({
       workspaceId: workspaceId as WorkspaceId,
+      defaultEnvironmentId: `env-${workspaceId}` as EnvironmentId,
       path: `/work/${workspaceId}`,
       title,
       sessionIds: [],
